@@ -8,3 +8,10 @@ wheels/
 
 # Virtual environments
 .venv
+
+# Local-only files
+.env
+.idea/
+.DS_Store
+*.db-shm
+*.db-wal
