@@ -11,17 +11,33 @@ from agents import (
     SQLiteSession,
     WebSearchTool,
     FileSearchTool,
-    ImageGenerationTool,
+    function_tool,
 )
 
 client = OpenAI()
 
 VECTOR_STORE_ID = "vs_69df877005d88191a0019a074b8f56a6"
 
+
+@function_tool
+def generate_image(prompt: str) -> str:
+    """Generate an image using DALL-E 3. Use this to create vision boards, motivational posters, and celebratory images. Write the prompt in English."""
+    response = client.images.generate(
+        model="dall-e-3",
+        prompt=prompt,
+        n=1,
+        size="1024x1024",
+        response_format="b64_json",
+    )
+    b64 = response.data[0].b64_json
+    image_bytes = base64.b64decode(b64)
+    st.session_state["last_generated_image"] = image_bytes
+    return f"Image generated successfully with prompt: {prompt}"
+
 if "agent" not in st.session_state:
     st.session_state["agent"] = Agent(
         name="Life Coach Agent",
-        model="gpt-4o",
+        model="gpt-4o-mini",
         instructions="""
         당신은 따뜻하고 격려하는 라이프 코치입니다.
 
@@ -47,14 +63,7 @@ if "agent" not in st.session_state:
                 vector_store_ids=[VECTOR_STORE_ID],
                 max_num_results=3,
             ),
-            ImageGenerationTool(
-                tool_config={
-                    "type": "image_generation",
-                    "quality": "high",
-                    "output_format": "jpeg",
-                    "partial_images": 1,
-                }
-            ),
+            generate_image,
         ],
     )
 agent = st.session_state["agent"]
@@ -86,10 +95,6 @@ async def paint_history():
             elif message_type == "file_search_call":
                 with st.chat_message("ai"):
                     st.write("Searched your files...")
-            elif message_type == "image_generation_call":
-                image = base64.b64decode(message["result"])
-                with st.chat_message("ai"):
-                    st.image(image)
 
 
 asyncio.run(paint_history())
@@ -118,19 +123,7 @@ def update_status(status_container, event):
             "File search in progress...",
             "running",
         ),
-        "response.image_generation_call.completed": (
-            "🎨 Image completed.",
-            "complete",
-        ),
-        "response.image_generation_call.in_progress": (
-            "🎨 Drawing image...",
-            "running",
-        ),
-        "response.image_generation_call.generating": (
-            "🎨 Drawing image...",
-            "running",
-        ),
-        "response.completed": (" ", "complete"),
+"response.completed": (" ", "complete"),
     }
 
     if event in status_messages:
@@ -162,9 +155,15 @@ async def run_agent(message):
                     response += event.data.delta
                     text_placeholder.write(response.replace("$", "\\$"))
 
-                elif event.data.type == "response.image_generation_call.partial_image":
-                    image = base64.b64decode(event.data.partial_image_b64)
-                    image_placeholder.image(image)
+            elif event.type == "run_item_stream_event":
+                if event.item.type == "tool_call_item":
+                    raw = event.item.raw_item
+                    if hasattr(raw, "name") and raw.name == "generate_image":
+                        status_container.update(label="🎨 Drawing image...", state="running")
+                elif event.item.type == "tool_call_output_item":
+                    if "last_generated_image" in st.session_state:
+                        image_placeholder.image(st.session_state.pop("last_generated_image"))
+                        status_container.update(label="🎨 Image completed.", state="complete")
 
 
 prompt = st.chat_input(
