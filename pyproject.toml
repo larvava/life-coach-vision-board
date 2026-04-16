@@ -1,16 +1,16 @@
 [project]
 name = "life-coach-vision-board"
 version = "0.1.0"
-description = "Add your description here"
-readme = "README.md"
+description = "A Streamlit life coach agent with web search, file search, and image generation."
 requires-python = ">=3.13"
 dependencies = [
-    "openai-agents>=0.14.1",
-    "python-dotenv>=1.2.2",
-    "streamlit>=1.56.0",
+    "openai==2.32.0",
+    "openai-agents==0.14.1",
+    "python-dotenv>=1.1.1",
+    "streamlit>=1.48.0",
 ]
 
 [dependency-groups]
 dev = [
-    "ipykernel>=7.2.0",
+    "ipykernel>=6.30.1",
 ]
